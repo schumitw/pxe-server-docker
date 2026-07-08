@@ -1,0 +1,12 @@
+# /etc/default/tftpd-hpa
+# -----------------------------------------------------------------------------
+# Run tftpd-hpa as the unprivileged 'tftp' user.
+#   - Running as root is rejected by modern tftpd-hpa (exit 71).
+#   - The 'tftp' system user (uid 101) can read /srv/tftp; for files that
+#     need to be writable, either relax with TFTP_OPTIONS="--secure --create"
+#     (which is the default below) or chown the file to the tftp user.
+# -----------------------------------------------------------------------------
+TFTP_USERNAME="tftp"
+TFTP_DIRECTORY="/srv/tftp"
+TFTP_ADDRESS="0.0.0.0:69"
+TFTP_OPTIONS="--secure --verbose --create"

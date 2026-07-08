@@ -1,0 +1,40 @@
+#!ipxe
+# =============================================================================
+# /srv/tftp/menu.ipxe — UEFI iPXE menu
+# iPXE fetches THIS file from TFTP (option 67 = ipxe.efi + this as embedded).
+# Then it downloads larger assets over HTTP.
+# Replace 192.168.1.10 with your server's actual IP.
+# =============================================================================
+set server-ip 192.168.1.10
+
+:menu
+menu PXE Network Boot Menu (UEFI/iPXE)
+item --gap --             ----------------------
+item local                Boot from local disk
+item ubuntu               Install Ubuntu (HTTP)
+item debian               Install Debian (HTTP)
+item shell                iPXE shell
+item reboot               Reboot
+item --gap --             ----------------------
+choose target && goto ${target}
+
+:local
+exit
+
+:ubuntu
+kernel http://${server-ip}/ubuntu/casper/vmlinuz
+initrd http://${server-ip}/ubuntu/casper/initrd
+imgargs vmlinuz initrd=initrd ip=dhcp url=http://${server-ip}/ubuntu/ubuntu-22.04.iso fsck.mode=skip quiet splash ---
+boot || goto menu
+
+:debian
+kernel http://${server-ip}/debian/vmlinuz
+initrd http://${server-ip}/debian/initrd.gz
+imgargs vmlinuz initrd=initrd.gz ip=dhcp url=http://${server-ip}/debian/debian-12.iso quiet ---
+boot || goto menu
+
+:shell
+shell
+
+:reboot
+reboot

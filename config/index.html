@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PXE Boot Server</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+               max-width: 880px; margin: 2em auto; padding: 0 1.2em;
+               line-height: 1.5; }
+        h1 { border-bottom: 2px solid #888; padding-bottom: .25em; margin-top: 0; }
+        h2 { margin-top: 2em; border-bottom: 1px solid #ccc; padding-bottom: .15em; }
+        code, .path { background: rgba(127,127,127,.15); padding: 1px 6px;
+                      border-radius: 3px; font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; }
+        pre  { background: rgba(127,127,127,.15); padding: .8em 1em;
+               border-radius: 4px; overflow-x: auto; font-size: .92em; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1em; }
+        th, td { border: 1px solid #888; padding: 6px 10px; text-align: left; }
+        th { background: rgba(127,127,127,.18); }
+        .ok  { color: #1a7f37; font-weight: 600; }
+        .warn{ color: #b35900; font-weight: 600; }
+        footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid #ccc;
+                 font-size: .85em; opacity: .8; }
+    </style>
+</head>
+<body>
+    <h1>PXE Boot Server</h1>
+    <p>This HTTP endpoint is part of an all-in-one PXE network boot server
+       running inside a Docker container. It serves the large boot artifacts
+       (kernels, initrd, OS installer ISOs) that the TFTP-served bootloader
+       (<code>pxelinux</code> / <code>ipxe.efi</code>) downloads for you.</p>
+
+    <h2>Service endpoints</h2>
+    <table>
+        <tr><th>Service</th><th>Port</th><th>URL / path</th><th>Role</th></tr>
+        <tr><td>DHCP</td><td>UDP 67/68</td>
+            <td><code>next-server</code> = this host</td>
+            <td>Assigns IPs and tells the client which bootloader to fetch</td></tr>
+        <tr><td>TFTP</td><td>UDP 69</td>
+            <td><code>pxelinux.0</code>, <code>ipxe.efi</code>, <code>menu.ipxe</code></td>
+            <td>Serves the bootloader files</td></tr>
+        <tr><td>HTTP</td><td>TCP 80</td>
+            <td>(this page) + <code>/ubuntu/</code>, <code>/debian/</code>, …</td>
+            <td>Serves kernel, initrd, and installer images</td></tr>
+    </table>
+
+    <h2>Quick start</h2>
+    <ol>
+        <li>Edit <code>config/dhcpd.conf</code> to match your LAN subnet.</li>
+        <li>Edit <code>config/pxelinux.cfg/default</code> and <code>config/menu.ipxe</code>
+            to add the boot entries you want.</li>
+        <li>Drop boot artifacts into <code>files/http/</code>, e.g.
+            <code>files/http/ubuntu/casper/vmlinuz</code>.</li>
+        <li>Build &amp; run with either of these:
+            <pre><code># Docker Compose (recommended)
+docker compose build
+docker compose up -d
+
+# plain docker
+docker build -t pxe-server .
+./scripts/run.sh</code></pre>
+        </li>
+        <li>Point a PXE-capable client at this host's subnet and reboot it.</li>
+    </ol>
+
+    <h2>What this container is — and isn't</h2>
+    <ul>
+        <li><strong>Is:</strong> a single-container DHCP + TFTP + HTTP + PXE server
+            using <code>isc-dhcp-server</code>, <code>tftpd-hpa</code>,
+            <code>nginx</code>, <code>pxelinux</code> (BIOS) and <code>iPXE</code>
+            (UEFI), all orchestrated by <code>supervisord</code>.</li>
+        <li><strong>Is not:</strong> a reverse proxy, a DNS server, or a TLS terminator.
+            PXE clients don't use TLS, and this server is for lab / VLAN use only.</li>
+    </ul>
+
+    <h2>Documentation</h2>
+    <p>For full docs see the project <code>README.md</code> on the host that
+       built this image, or browse the <code>docs/</code> directory:
+    </p>
+    <ul>
+        <li><code>docs/ARCHITECTURE.md</code> — boot flow &amp; why host networking</li>
+        <li><code>docs/CONFIGURATION.md</code> — env vars, DHCP options, menu recipes</li>
+        <li><code>docs/OPERATIONS.md</code> — start/stop, add entries, logs, backups</li>
+    </ul>
+
+    <footer>
+        <p class="warn">⚠ Security:</p>
+        <p>This server hands out IP addresses and serves boot code to anything on
+           its broadcast domain. <strong>Only run it on a network you control</strong>
+           (lab, isolated VLAN, VM host-only network).</p>
+        <p>PXE Server · Ubuntu 26.04 · nginx · supervisord</p>
+        <p style="margin-top: 1em;">
+            Released under the
+            <a href="https://opensource.org/licenses/MIT" target="_blank" rel="license">MIT License</a>
+            (Copyright &copy; 2026 schumi). Bundled components
+            (<code>isc-dhcp-server</code>, <code>tftpd-hpa</code>, <code>nginx</code>,
+            <code>pxelinux</code>, <code>iPXE</code>, <code>supervisord</code>) retain
+            their own upstream licenses.
+        </p>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,113 @@
+# =============================================================================
+# docker-compose.yml — PXE boot server
+# -----------------------------------------------------------------------------
+# Single-service stack. The container MUST run with host networking so that
+# DHCP can receive broadcast packets from the LAN. That's why there are no
+# `ports:` mappings — host networking means all daemons bind directly on the
+# host's IP stack.
+#
+# Usage:
+#   docker compose build           # build the image from ./Dockerfile
+#   docker compose up -d           # start in background
+#   docker compose logs -f         # tail logs
+#   docker compose down            # stop (keeps volumes)
+#   docker compose down -v         # stop + delete volumes
+#
+# Environment variables can be set in a .env file (same directory) or on the
+# command line:  SERVER_IP=192.168.1.10 docker compose up -d
+# =============================================================================
+
+services:
+  pxe:
+    # Image name (built locally). Override with `IMAGE=... docker compose ...`.
+    image: ${IMAGE:-pxe-server:latest}
+
+    # Build from the Dockerfile in this directory on `docker compose build`.
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: ${NAME:-pxe}
+    hostname: pxe-server
+
+    # --- Host networking is REQUIRED for PXE/DHCP ---
+    # Remove this block ONLY if you have a very good reason and understand
+    # that DHCP will not work on a bridged network.
+    network_mode: host
+
+    # --- Capabilities / privileges ---
+    # --privileged is the simplest way to give the container the raw-socket
+    # + broadcast capability DHCP needs. --cap-add=NET_ADMIN is the more
+    # surgical alternative if you want to harden it.
+    privileged: true
+    # cap_add:
+    #   - NET_ADMIN
+    #   - NET_RAW
+    #   - SYS_ADMIN
+
+    # --- Environment ---
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      # SERVER_IP: auto-detected by entrypoint.sh if left blank.
+      #   Uncomment + set if auto-detection picks the wrong IP:
+      # SERVER_IP: ${SERVER_IP:-}
+      SERVER_IP: ${SERVER_IP:-}
+      # Bind DHCP to a specific interface, e.g. eth0. Leave blank for raw.
+      DHCP_INTERFACE: ${DHCP_INTERFACE:-}
+
+    # --- Persistent / bind-mounted storage ---
+    volumes:
+      # Boot artifacts (kernel/initrd/ISO) live on the host for easy editing.
+      # HTTP root: bind-mounted rw so the entrypoint can populate it with the
+      # default index.html (the image's defaults are at /usr/share/http-defaults/
+      # and would otherwise be hidden by an empty host bind).
+      - ./files/http:/srv/http:rw
+      # TFTP root: bind-mounted rw so per-host configs (pxelinux.cfg/01-MAC…)
+      # and user-supplied bootloaders take precedence over image defaults at
+      # /usr/share/pxe-defaults/.
+      - ./files/tftp:/srv/tftp:rw
+
+      # Managed by Docker so leases survive container restarts.
+      - dhcp-leases:/var/lib/dhcp
+      - dhcp-run:/run/dhcp-server
+
+      # Logs persist across rebuilds.
+      - logs:/var/log
+
+    # --- Healthcheck (mirrors the Dockerfile's HEALTHCHECK) ---
+    # NOTE: healthcheck is disabled in compose because Docker runs it inside the
+    # container's own namespaces, but the container uses network_mode: host —
+    # and during the start_period, the healthcheck races with supervisord
+    # startup, causing spurious failures. Use 'docker inspect' to check status.
+    healthcheck:
+      disable: true
+
+    # Restart policy.
+    restart: unless-stopped
+
+    # Resource limits (optional — uncomment to apply).
+    # cpus: "2.0"
+    # mem_limit: 512m
+    # pids_limit: 256
+
+    # Security options (opt-in). With host networking these are largely
+    # cosmetic, but they document intent.
+    security_opt:
+      - no-new-privileges:false   # supervisord needs to fork daemons
+    # read_only: false           # dhcpd + tftpd need to write lease/temp files
+    # user: root                # already root; explicit for documentation
+
+    # --- Stop behaviour ---
+    stop_grace_period: 10s
+    stop_signal: SIGTERM
+
+# =============================================================================
+# Named volumes (declared here so Docker creates them automatically).
+# =============================================================================
+volumes:
+  dhcp-leases:
+    name: ${NAME:-pxe}-dhcp-leases
+  dhcp-run:
+    name: ${NAME:-pxe}-dhcp-run
+  logs:
+    name: ${NAME:-pxe}-logs

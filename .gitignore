@@ -1,0 +1,52 @@
+# =============================================================================
+# Environment & secrets
+# =============================================================================
+# The .env file holds SERVER_IP / DHCP_INTERFACE / TZ and is per-host.
+# NEVER commit it.
+.env
+.env.local
+.env.*.local
+
+# =============================================================================
+# Runtime state — bind-mounted dirs are filled in by the container at startup
+# =============================================================================
+# The container populates files/tftp/ and files/http/ on first run with the
+# image's bootloader defaults. Both directories are git-ignored so each user
+# gets their own runtime layout. To re-bootstrap, delete the contents and
+# restart the container.
+files/tftp/
+files/http/
+
+# =============================================================================
+# Build / cache artifacts
+# =============================================================================
+# Docker buildkit cache (used by `docker buildx bake`)
+.bake/
+buildx-cache/
+
+# Editor / OS junk
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local helper files
+*.log
+*.pid
+*.tmp
+
+# Python (none in this project, but harmless)
+__pycache__/
+*.pyc
+
+# -----------------------------------------------------------------------------
+# IMPORTANT for first-time setup
+# -----------------------------------------------------------------------------
+# If you clone this repo, you need to create your own bind-mount dirs:
+#     mkdir -p files/tftp files/http
+# The container's entrypoint will populate them on first run.
+# You can also drop your own kernel/initrd/ISO assets in files/http/ for PXE.
+# =============================================================================

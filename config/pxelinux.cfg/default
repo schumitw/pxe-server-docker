@@ -1,0 +1,63 @@
+# =============================================================================
+# SYSLINUX/pxelinux.cfg/default — BIOS PXE boot menu
+# =============================================================================
+DEFAULT cmenu.c32
+PROMPT 0
+TIMEOUT 100
+ONTIMEOUT local
+
+MENU TITLE PXE Network Boot Menu
+MENU BACKGROUND #000000
+
+# -----------------------------------------------------------------------------
+# Label 1: Boot from local disk (default fallback)
+# -----------------------------------------------------------------------------
+LABEL local
+    MENU LABEL ^1. Boot from local hard disk
+    LOCALBOOT 0
+    TEXT HELP
+        Boot the first local disk. Use this if you accidentally booted
+        into the PXE menu.
+    ENDTEXT
+
+# -----------------------------------------------------------------------------
+# Label 2: Example - Boot Ubuntu netboot installer (kernel+initrd via HTTP)
+# Requires /srv/http/ubuntu/casper/vmlinuz and initrd in place.
+# -----------------------------------------------------------------------------
+LABEL ubuntu-netboot
+    MENU LABEL ^2. Install Ubuntu 22.04 (HTTP netboot)
+    KERNEL http://192.168.1.10/ubuntu/casper/vmlinuz
+    APPEND initrd=http://192.168.1.10/ubuntu/casper/initrd \
+        ip=dhcp url=http://192.168.1.10/ubuntu/ubuntu-22.04.iso \
+        fsck.mode=skip quiet splash ---
+    TEXT HELP
+        Boots the Ubuntu installer via HTTP. Needs the matching kernel,
+        initrd and ISO under /srv/http/ubuntu/.
+    ENDTEXT
+
+# -----------------------------------------------------------------------------
+# Label 3: Example - Boot Debian netboot installer (TFTP kernel+initrd)
+# Requires /srv/tftp/debian/vmlinuz and initrd.gz in place.
+# -----------------------------------------------------------------------------
+LABEL debian-netboot
+    MENU LABEL ^3. Install Debian 12 (TFTP netboot)
+    KERNEL debian/vmlinuz
+    APPEND initrd=debian/initrd.gz ip=dhcp url=http://192.168.1.10/debian/ \
+        quiet ---
+    TEXT HELP
+        Boots the Debian installer. Smaller files over TFTP, ISO over HTTP.
+    ENDTEXT
+
+# -----------------------------------------------------------------------------
+# Label 4: Rescue / memtest
+# -----------------------------------------------------------------------------
+LABEL memtest
+    MENU LABEL ^4. Run Memtest86+
+    KERNEL memtest86+.bin
+    TEXT HELP
+        Memory diagnostic utility.
+    ENDTEXT
+
+LABEL reboot
+    MENU LABEL ^r. Reboot
+    COM32 reboot.c32
